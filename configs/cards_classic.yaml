@@ -1,0 +1,35 @@
+# Konfigurasi pipeline kartu remi (metode klasik)
+card_size: [200, 300]
+
+detector:
+  max_side: 512 
+  min_area_frac: 0.04
+  max_area_frac: 0.985
+  white_s_max: 70
+  white_v_min: 140
+  target_ratio: 0.714
+  accept_score: 0.55
+  min_ranker_iou: 0.30
+  max_candidates: 12
+  ranker_pos_iou: 0.85
+
+features:
+  corner_box: [0, 0, 64, 112]
+  corner_size: [48, 88]
+  whole_size: [64, 96]
+  red_thr: 0.03
+  black_thr: 0.008
+
+classifier:
+  type: svm
+  pca_components: 256
+  color_gating: auto
+  grid:
+    C: [1, 10, 100]
+    gamma_mult: [0.5, 1.0, 2.0]
+    knn_k: [1, 3, 5]
+
+training:
+  augment_per_image: 2
+  min_bbox_iou: 0.5
+  seed: 42

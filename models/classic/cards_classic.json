@@ -1,0 +1,20 @@
+{
+  "val_accuracy": 0.9682692307692308,
+  "chosen_params": {
+    "C": 10,
+    "g": 0.5
+  },
+  "color_gating": true,
+  "n_train_samples": 14560,
+  "n_train_images": 3640,
+  "n_valid_images": 1040,
+  "train_gt_fallback": 11,
+  "valid_detect_found_rate": 0.9980769230769231,
+  "valid_contour_correct_rate": 0.9451923076923077,
+  "ranker_oracle_valid": 0.9653846153846154,
+  "augment_per_image": 2,
+  "train_seconds": 1002.3,
+  "python": "3.13.5",
+  "sklearn": "1.10.0",
+  "opencv": "5.1.0"
+}
