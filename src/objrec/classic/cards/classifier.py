@@ -9,6 +9,7 @@ import numpy as np
 
 
 class ModelNotFoundError(FileNotFoundError):
+    """Artefak model belum ada / tidak bisa dibaca."""
 
 
 @dataclass
