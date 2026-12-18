@@ -1,0 +1,9 @@
+train: train/images
+val: valid/images
+test: test/images
+nc: 3
+names:
+- paper
+- rock
+- scissors
+path: /Users/abrar/Documents/Semester7/Tubes4_CitraDigital/IF4073-Object-Recognition/IF4073-Tugas4-Dataset/rock-paper-scissors
