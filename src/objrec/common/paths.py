@@ -31,3 +31,11 @@ def load_yaml(path: str | os.PathLike) -> dict:
 
     with open(resolve(path), "r", encoding="utf-8") as f:
         return yaml.safe_load(f)
+
+# YOLO kartu remi
+DEFAULT_CARDS_YOLO_CONFIG = ROOT / "configs" / "cards_yolo.yaml"
+DEFAULT_CARDS_YOLO_DIR = ROOT / "models" / "yolo" / "cards"
+DEFAULT_CARDS_YOLO_WEIGHTS = DEFAULT_CARDS_YOLO_DIR / "best.pt"
+DEFAULT_CARDS_YOLO_INFER = DEFAULT_CARDS_YOLO_DIR / "inference.json"
+DEFAULT_YOLO_CARDS_RESULTS = ROOT / "results" / "yolo_cards"
+DEFAULT_YOLO_CARDS_SAMPLES = ROOT / "results" / "samples" / "yolo_cards"

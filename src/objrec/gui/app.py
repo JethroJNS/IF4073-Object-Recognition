@@ -7,9 +7,9 @@ from tkinter import filedialog, messagebox, ttk
 import cv2
 from PIL import Image, ImageTk
 
-from objrec.classic.cards.classifier import ModelNotFoundError
+from objrec.common.errors import ModelNotFoundError
 from objrec.common.dataset import IMG_EXT
-from objrec.common.paths import DEFAULT_CARDS_DATA, DEFAULT_CARDS_MODEL
+from objrec.common.paths import DEFAULT_CARDS_DATA
 from .recognizers import METHODS, PROBLEMS, NotImplementedRecognizer, create_recognizer
 
 PANEL = 300
@@ -114,7 +114,7 @@ class App(tk.Tk):
             rec = self._get()
         except ModelNotFoundError as e:
             messagebox.showwarning("Model belum tersedia", str(e))
-            self.status.configure(text=f"Model tidak ditemukan: {DEFAULT_CARDS_MODEL}")
+            self.status.configure(text="Model/bobot tidak ditemukan (lihat pesan).")
             return
         except NotImplementedRecognizer as e:
             messagebox.showinfo("Belum tersedia", str(e))
@@ -124,6 +124,9 @@ class App(tk.Tk):
         except Exception as e:
             messagebox.showerror("Gagal mengenali", f"{type(e).__name__}: {e}")
             return
+        for i in range(1, 5):  # Bersihkan panel hasil sebelumnya
+            self.slots[i][0].configure(text="-")
+            self.slots[i][1].configure(image="")
         for i, (t, im) in enumerate(r.panels, start=1):
             self._set_slot(i, t, im)
         self.headline.configure(text=r.headline)

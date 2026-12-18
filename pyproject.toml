@@ -3,7 +3,7 @@ name = "objrec"
 version = "0.1.0"
 description = "IF4073 Tugas 4 - Pengenalan objek: kartu remi (metode klasik), RPS, dan YOLO"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.10,<3.14"
 dependencies = [
     "numpy>=1.26",
     "opencv-python>=4.9",
@@ -12,6 +12,7 @@ dependencies = [
     "pillow>=10.0",
     "matplotlib>=3.8",
     "pyyaml>=6.0",
+    "ultralytics>=8.3",
 ]
 
 [project.scripts]
