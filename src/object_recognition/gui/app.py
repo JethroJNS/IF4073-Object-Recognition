@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import sys
 from time import perf_counter
 
@@ -18,16 +20,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from object_recognition.classic.rps.classifier import RpsClassifier
+from object_recognition.application import RecognitionService
 from object_recognition.common.draw import draw_boxes
 from object_recognition.common.imageio import read_image
-from object_recognition.common.paths import RPS_MODEL, yolo_weights
-from object_recognition.common.types import Result
-from object_recognition.yolo.detector import YoloDetector
+from object_recognition.domain import Method, ModelUnavailableError, Problem, Recognizer, Result
 
-VIEW = (420, 320)
-STAGE = (240, 180)
+VIEW = (440, 320)
+STAGE = (210, 160)
 CAM = (640, 480)
+MAX_STAGES = 4
 SMOOTHING = 0.9
 
 
@@ -35,55 +36,56 @@ def to_pixmap(image: np.ndarray, size: tuple[int, int]) -> QPixmap:
     rgb = cv2.cvtColor(image, cv2.COLOR_GRAY2RGB if image.ndim == 2 else cv2.COLOR_BGR2RGB)
     height, width, _ = rgb.shape
     qimage = QImage(rgb.data, width, height, rgb.strides[0], QImage.Format.Format_RGB888).copy()
-    return QPixmap.fromImage(qimage).scaled(*size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+    return QPixmap.fromImage(qimage).scaled(
+        *size,
+        Qt.AspectRatioMode.KeepAspectRatio,
+        Qt.TransformationMode.SmoothTransformation,
+    )
 
 
-def describe(result: Result) -> str:
+def format_headline(result: Result) -> str:
     if result.label is None:
-        return f"Tidak ada objek dikenali | Waktu: {result.time_ms:.1f} ms"
-    confidence = "" if result.confidence is None else f" | Confidence: {result.confidence:.2f}"
-    return f"Label: {result.label}{confidence} | Waktu: {result.time_ms:.1f} ms"
+        return "Tidak ada objek terdeteksi"
+    if result.confidence is None:
+        return f"Terdeteksi: {result.label}"
+    return f"Terdeteksi: {result.label} ({result.confidence:.2f})"
 
 
-class Predictors:
-    def __init__(self):
-        self.cache = {}
+def format_webcam_detections(result: Result) -> str:
+    if not result.boxes:
+        return "Tidak ada objek terdeteksi"
+    items = [
+        f"{box.label} ({box.confidence:.2f})" if box.confidence is not None else box.label
+        for box in result.boxes[:4]
+    ]
+    return "Terdeteksi: " + "  |  ".join(items)
 
-    def get(self, problem: str, method: str):
-        if (problem, method) not in self.cache:
-            self.cache[(problem, method)] = self._build(problem, method)
-        return self.cache[(problem, method)]
 
-    def _build(self, problem: str, method: str):
-        if method == "classic":
-            if problem != "rps":
-                raise RuntimeError("Metode klasik kartu remi belum tersedia")
-            if not RPS_MODEL.exists():
-                raise RuntimeError(f"Model klasik belum ada: {RPS_MODEL}. Jalankan classic.rps.train")
-            return RpsClassifier.load()
-        weights = yolo_weights(problem)
-        if not weights.exists():
-            raise RuntimeError(f"Bobot YOLO belum ada: {weights}. Jalankan yolo.train")
-        return YoloDetector(weights)
+def format_details(result: Result) -> str:
+    lines = [f"Waktu proses: {result.time_ms:.1f} ms", *result.details]
+    return "\n".join(lines)
 
 
 class MainWindow(QMainWindow):
-    def __init__(self):
+    def __init__(self, service: RecognitionService | None = None):
         super().__init__()
-        self.setWindowTitle("Pengenalan Objek: Klasik vs YOLO")
-        self.predictors = Predictors()
-        self.image = None
-        self.camera = None
-        self.predictor = None
+        self.setWindowTitle("IF4073 Tugas 4 — Pengenalan Objek: Klasik vs YOLO")
+        self.service = service or RecognitionService()
+        self.image: np.ndarray | None = None
+        self.camera: cv2.VideoCapture | None = None
+        self.realtime_recognizer: Recognizer | None = None
         self.fps = 0.0
         self.last_tick = 0.0
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._grab_frame)
 
         self.problem = QComboBox()
-        self.problem.addItem("Gunting-Batu-Kertas", "rps")
-        self.problem.addItem("Kartu Remi", "cards")
+        for problem in Problem:
+            self.problem.addItem(problem.display_name, problem)
         self.problem.currentIndexChanged.connect(self.stop_camera)
+
+        reload_button = QPushButton("Muat ulang model")
+        reload_button.clicked.connect(self.reload_models)
 
         self.tabs = QTabWidget()
         self.tabs.addTab(self._image_tab(), "Gambar")
@@ -94,6 +96,8 @@ class MainWindow(QMainWindow):
         top.addWidget(QLabel("Masalah"))
         top.addWidget(self.problem)
         top.addStretch()
+        top.addWidget(reload_button)
+
         layout = QVBoxLayout()
         layout.addLayout(top)
         layout.addWidget(self.tabs)
@@ -103,8 +107,9 @@ class MainWindow(QMainWindow):
 
     def _image_tab(self) -> QWidget:
         self.method = QComboBox()
-        self.method.addItem("Klasik", "classic")
-        self.method.addItem("YOLO", "yolo")
+        for method in Method:
+            self.method.addItem(method.display_name, method)
+
         open_button = QPushButton("Buka citra")
         open_button.clicked.connect(self.open_image)
         run_button = QPushButton("Kenali")
@@ -120,12 +125,14 @@ class MainWindow(QMainWindow):
         self.input_view = QLabel()
         self.input_view.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.input_view.setFixedSize(*VIEW)
-        self.stages = []
+
+        self.stages: list[tuple[QWidget, QLabel, QLabel]] = []
         stage_row = QHBoxLayout()
-        for _ in range(3):
+        for _ in range(MAX_STAGES):
             cell = QWidget()
             cell_layout = QVBoxLayout(cell)
             caption = QLabel()
+            caption.setAlignment(Qt.AlignmentFlag.AlignCenter)
             view = QLabel()
             view.setAlignment(Qt.AlignmentFlag.AlignCenter)
             view.setFixedSize(*STAGE)
@@ -134,12 +141,19 @@ class MainWindow(QMainWindow):
             cell.hide()
             stage_row.addWidget(cell)
             self.stages.append((cell, caption, view))
+
+        self.result_headline = QLabel("Belum ada hasil")
+        self.result_headline.setStyleSheet("font-size: 18px; font-weight: bold; padding: 4px 0;")
+        self.result_headline.setWordWrap(True)
+
         self.result_text = QLabel("Buka citra lalu tekan Kenali.")
+        self.result_text.setWordWrap(True)
 
         layout = QVBoxLayout()
         layout.addLayout(controls)
-        layout.addWidget(self.input_view)
+        layout.addWidget(self.input_view, alignment=Qt.AlignmentFlag.AlignCenter)
         layout.addLayout(stage_row)
+        layout.addWidget(self.result_headline)
         layout.addWidget(self.result_text)
         page = QWidget()
         page.setLayout(layout)
@@ -151,38 +165,64 @@ class MainWindow(QMainWindow):
         self.cam_view = QLabel()
         self.cam_view.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.cam_view.setFixedSize(*CAM)
+
+        self.cam_result_label = QLabel("Belum ada deteksi")
+        self.cam_result_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.cam_result_label.setWordWrap(True)
+        self.cam_result_label.setStyleSheet(
+            "font-size: 20px; font-weight: bold; padding: 8px; "
+            "border: 1px solid #888; border-radius: 6px;"
+        )
+
         self.cam_text = QLabel("Webcam belum berjalan.")
+        self.cam_text.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         layout = QVBoxLayout()
         layout.addWidget(self.cam_button)
-        layout.addWidget(self.cam_view)
+        layout.addWidget(self.cam_view, alignment=Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.cam_result_label)
         layout.addWidget(self.cam_text)
         page = QWidget()
         page.setLayout(layout)
         return page
 
+    def reload_models(self) -> None:
+        self.stop_camera()
+        self.service.reload_models()
+        self.result_text.setText("Cache model dibersihkan; model akan dimuat ulang saat dikenali.")
+
     def open_image(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Pilih citra", "", "Citra (*.png *.jpg *.jpeg *.bmp)")
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Pilih citra", "", "Citra (*.png *.jpg *.jpeg *.bmp *.webp)"
+        )
         if not path:
             return
-        self.image = read_image(path)
+        try:
+            self.image = read_image(path)
+        except ValueError as error:
+            self.result_text.setText(str(error))
+            return
         self.input_view.setPixmap(to_pixmap(self.image, VIEW))
         self._show_stages({})
+        self.result_headline.setText("Belum ada hasil")
         self.result_text.setText("Tekan Kenali untuk memproses citra.")
 
     def recognize(self) -> None:
         if self.image is None:
             self.result_text.setText("Buka citra terlebih dahulu.")
             return
+        problem: Problem = self.problem.currentData()
+        method: Method = self.method.currentData()
         try:
-            predictor = self.predictors.get(self.problem.currentData(), self.method.currentData())
-        except RuntimeError as error:
+            result = self.service.recognize_image(problem, method, self.image)
+        except ModelUnavailableError as error:
+            self.result_headline.setText("Model belum tersedia")
             self.result_text.setText(str(error))
             return
-        result = predictor.predict(self.image)
         self.input_view.setPixmap(to_pixmap(draw_boxes(self.image, result.boxes), VIEW))
         self._show_stages(result.intermediates)
-        self.result_text.setText(describe(result))
+        self.result_headline.setText(format_headline(result))
+        self.result_text.setText(format_details(result))
 
     def _show_stages(self, stages: dict[str, np.ndarray]) -> None:
         items = list(stages.items())
@@ -199,9 +239,10 @@ class MainWindow(QMainWindow):
         if self.timer.isActive():
             self.stop_camera()
             return
+        problem: Problem = self.problem.currentData()
         try:
-            self.predictor = self.predictors.get(self.problem.currentData(), "yolo")
-        except RuntimeError as error:
+            self.realtime_recognizer = self.service.get_realtime_recognizer(problem)
+        except ModelUnavailableError as error:
             self.cam_text.setText(str(error))
             return
         self.camera = cv2.VideoCapture(0)
@@ -219,21 +260,28 @@ class MainWindow(QMainWindow):
         if self.camera is not None:
             self.camera.release()
             self.camera = None
+        self.realtime_recognizer = None
         self.cam_button.setText("Mulai webcam")
+        self.cam_result_label.setText("Belum ada deteksi")
 
     def _grab_frame(self) -> None:
+        if self.camera is None or self.realtime_recognizer is None:
+            return
         ok, frame = self.camera.read()
         if not ok:
             self.stop_camera()
             self.cam_text.setText("Frame webcam tidak bisa dibaca.")
             return
-        result = self.predictor.predict(frame)
+        result = self.realtime_recognizer.predict(frame)
         now = perf_counter()
         instant = 1 / max(now - self.last_tick, 1e-6)
         self.last_tick = now
         self.fps = instant if self.fps == 0.0 else SMOOTHING * self.fps + (1 - SMOOTHING) * instant
         self.cam_view.setPixmap(to_pixmap(draw_boxes(frame, result.boxes), CAM))
-        self.cam_text.setText(f"Objek: {len(result.boxes)} | Inferensi: {result.time_ms:.1f} ms | FPS: {self.fps:.1f}")
+        self.cam_result_label.setText(format_webcam_detections(result))
+        self.cam_text.setText(
+            f"Objek: {len(result.boxes)} | Inferensi: {result.time_ms:.1f} ms | FPS: {self.fps:.1f}"
+        )
 
     def closeEvent(self, event) -> None:
         self.stop_camera()
@@ -243,7 +291,7 @@ class MainWindow(QMainWindow):
 def main() -> None:
     app = QApplication(sys.argv)
     window = MainWindow()
-    window.resize(980, 760)
+    window.resize(1020, 780)
     window.show()
     sys.exit(app.exec())
 
