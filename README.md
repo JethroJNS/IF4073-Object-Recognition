@@ -61,6 +61,9 @@ Bobot model sudah tersedia di `models/`. Untuk melatih atau mengevaluasi ulang:
 uv run python -m object_recognition.classic.rps.train
 uv run python -m object_recognition.classic.rps.evaluate
 uv run python -m object_recognition.yolo.train rps --epochs 30
+uv run python -m scripts.tune_rps_yolo        # conf & iou dipilih dari valid
+uv run python -m scripts.evaluate_rps_yolo    # test: accuracy, macro-F1, confusion, waktu, mAP
+uv run python -m scripts.rps_realtime_log --source 0 --name <kondisi> --show   # uji real-time webcam
 
 # Kartu Remi (Klasik & YOLO)
 uv run python -m scripts.train_cards_classic

@@ -1,0 +1,46 @@
+{
+  "rows": [
+    {
+      "masalah": "Gunting-Batu-Kertas",
+      "metode": "Klasik",
+      "n_test": 69,
+      "accuracy": 0.5797,
+      "macro_f1": 0.6077,
+      "waktu_ms": 10.0,
+      "gagal": 7,
+      "sumber": "results/classic/rps/metrics.json"
+    },
+    {
+      "masalah": "Gunting-Batu-Kertas",
+      "metode": "YOLO",
+      "n_test": 69,
+      "accuracy": 0.9275,
+      "macro_f1": 0.9346,
+      "waktu_ms": 43.7,
+      "gagal": 1,
+      "sumber": "results/yolo_rps/metrics.json"
+    },
+    {
+      "masalah": "Kartu Remi (52 kelas)",
+      "metode": "Klasik",
+      "n_test": 520,
+      "accuracy": 0.9577,
+      "macro_f1": 0.9578,
+      "waktu_ms": 305.4,
+      "gagal": 0,
+      "sumber": "results/classic_cards/metrics.json"
+    },
+    {
+      "masalah": "Kartu Remi (52 kelas)",
+      "metode": "YOLO",
+      "n_test": 520,
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "waktu_ms": 51.8,
+      "gagal": 0,
+      "sumber": "results/yolo_cards/metrics.json"
+    }
+  ],
+  "perangkat_rps": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "catatan": "Waktu klasik dan YOLO hanya dibandingkan dalam satu masalah. RPS diukur di perangkat ini, kartu diukur di perangkat lain (Windows, CPU)."
+}
