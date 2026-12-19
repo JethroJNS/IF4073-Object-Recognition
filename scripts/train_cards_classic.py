@@ -246,7 +246,7 @@ def main():
     print(f"      tersimpan: {out}  ({out.stat().st_size / 1e6:.1f} MB)")
     print("\nSelesai. Langkah berikutnya:\n"
           "  uv run python -m scripts.evaluate_cards_classic   # evaluasi test set\n"
-          "  uv run python -m objrec.gui                        # jalankan GUI")
+          "  uv run object-recognition                          # jalankan GUI")
 
 
 if __name__ == "__main__":

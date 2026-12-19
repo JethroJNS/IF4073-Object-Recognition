@@ -17,7 +17,6 @@ dependencies = [
 ]
 
 [project.scripts]
-objrec-gui = "objrec.gui.app:main"
 object-recognition = "object_recognition.gui.app:main"
 
 [build-system]

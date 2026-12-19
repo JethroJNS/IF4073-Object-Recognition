@@ -72,13 +72,3 @@ def test_all_four_models_integrate_end_to_end(problem: Problem, method: Method):
     assert isinstance(result.details, list)
 
 
-def test_tkinter_gui_registry_supports_all_four_combinations():
-    from objrec.gui.recognizers import METHODS, PROBLEMS, create_recognizer
-
-    img = np.full((240, 320, 3), 128, dtype=np.uint8)
-    for problem in PROBLEMS:
-        for method in METHODS:
-            rec = create_recognizer(problem, method)
-            out = rec.recognize(img)
-            assert out.headline
-            assert out.time_ms >= 0.0

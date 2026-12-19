@@ -13,3 +13,4 @@ runs/
 *.cache
 results/yolo/*/train*/
 yolo11n.pt
+IF4073-Tugas4-Dataset/

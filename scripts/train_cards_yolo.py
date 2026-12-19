@@ -112,7 +112,7 @@ def main():
         tune(data_dir, out_dir / "best.pt", out_dir / "inference.json", tr.get("device"))
     print("\nLangkah berikutnya:\n"
           "  uv run python -m scripts.evaluate_cards_yolo   # evaluasi test set (accuracy, F1, mAP) \n"
-          "  uv run python -m objrec.gui                     # GUI -> Kartu Remi + YOLO")
+          "  uv run object-recognition                       # GUI -> Kartu Remi + YOLO")
 
 
 if __name__ == "__main__":

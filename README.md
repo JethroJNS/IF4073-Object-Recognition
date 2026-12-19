@@ -19,7 +19,6 @@ src/
 └── objrec/
     ├── classic/cards/   # Pipeline klasik Kartu Remi (kontur, warp perspektif, fitur pojok)
     ├── yolo/            # Pipeline & tuning YOLO Kartu Remi
-    ├── gui/             # GUI alternatif Tkinter (terhubung ke semua 4 model)
     └── common/          # Utilitas dataset, metrik, path Kartu Remi
 ```
 
@@ -46,11 +45,6 @@ uv run object-recognition
 ```
 - **Tab Gambar**: pilih masalah (Gunting-Batu-Kertas / Kartu Remi) dan metode (Klasik / YOLO), buka citra, lalu tekan **Kenali**. Menampilkan bounding box, tahap pemrosesan antara (hingga 4 panel), label, confidence/detail, dan waktu proses.
 - **Tab Webcam (YOLO)**: deteksi real-time dengan bounding box, label, jumlah objek, waktu inferensi, dan FPS untuk RPS maupun Kartu Remi.
-
-### GUI Alternatif (Tkinter — Gambar)
-```bash
-uv run objrec-gui
-```
 
 ## Melatih & Evaluasi Ulang (Opsional)
 
